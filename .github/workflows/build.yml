@@ -1,1 +1,132 @@
+name: Build Redmi AX6000 512MB (237 Closed Source)
 
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: '是否发布到 Release'
+        required: true
+        default: 'false'
+        type: boolean
+
+env:
+  REPO_URL: https://github.com/padavanonly/immortalwrt-mt798x-6.6
+  REPO_BRANCH: openwrt-24.10-6.6
+  DEVICE_NAME: redmi-ax6000
+  FIRMWARE_NAME: immortalwrt-redmi-ax6000-512mb
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Initialize Environment
+        run: |
+          sudo timedatectl set-timezone Asia/Shanghai
+          sudo apt update
+          sudo apt install -y build-essential clang flex bison g++ gawk \
+            gcc-multilib g++-multilib gettext git libncurses5-dev libssl-dev \
+            python3-distutils rsync unzip zlib1g-dev file wget curl ccache \
+            libelf-dev python3 python3-setuptools
+
+      - name: Clone Source Code
+        run: |
+          git clone -b $REPO_BRANCH --single-branch --depth=1 $REPO_URL openwrt
+          cd openwrt
+          echo "源码克隆完成"
+
+      - name: Load Custom Scripts
+        run: |
+          cp diy-part1.sh openwrt/
+          cp diy-part2.sh openwrt/
+          chmod +x openwrt/diy-part1.sh openwrt/diy-part2.sh
+
+      - name: Update Feeds & Apply DIY
+        working-directory: openwrt
+        run: |
+          ./diy-part1.sh
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+          ./diy-part2.sh
+
+      - name: Generate Configuration
+        working-directory: openwrt
+        run: |
+          cat > .config << EOF
+CONFIG_TARGET_mediatek=y
+CONFIG_TARGET_mediatek_filogic=y
+CONFIG_TARGET_mediatek_filogic_DEVICE_xiaomi_redmi-router-ax6000-ubootmod=y
+
+# 基础系统
+CONFIG_PACKAGE_luci=y
+CONFIG_PACKAGE_luci-compat=y
+CONFIG_LUCI_LANG_zh_Hans=y
+
+# 主题
+CONFIG_PACKAGE_luci-theme-argon=y
+CONFIG_PACKAGE_luci-app-argon-config=y
+
+# 你需要的插件
+CONFIG_PACKAGE_luci-app-openclash=y
+CONFIG_PACKAGE_luci-app-oaf=y
+CONFIG_PACKAGE_luci-app-smartdns=y
+CONFIG_PACKAGE_luci-app-tailscale=y
+CONFIG_PACKAGE_luci-app-upnp=y
+CONFIG_PACKAGE_luci-app-parentcontrol=y
+
+# 相关依赖
+CONFIG_PACKAGE_smartdns=y
+CONFIG_PACKAGE_tailscale=y
+CONFIG_PACKAGE_miniupnpd=y
+CONFIG_PACKAGE_kmod-tun=y
+CONFIG_PACKAGE_ca-bundle=y
+CONFIG_PACKAGE_curl=y
+EOF
+
+          make defconfig
+
+      - name: Download Packages
+        working-directory: openwrt
+        run: make download -j8
+
+      - name: Compile Firmware
+        working-directory: openwrt
+        run: |
+          make -j$(nproc) V=s || make -j1 V=s
+          echo "编译完成"
+
+      - name: Organize Files
+        id: organize
+        working-directory: openwrt
+        run: |
+          mkdir -p firmware
+          find bin/targets -name "*sysupgrade*.bin" -exec cp {} firmware/ \;
+          find bin/targets -name "*factory*.bin" -exec cp {} firmware/ \; 2>/dev/null || true
+          ls -lh firmware/
+          echo "firmware_path=firmware" >> $GITHUB_OUTPUT
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: \( {{ env.FIRMWARE_NAME }}- \){{ github.run_number }}
+          path: openwrt/firmware/
+          retention-days: 30
+
+      - name: Create Release
+        if: ${{ inputs.release == true }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Redmi AX6000 512MB Build ${{ github.run_number }}
+          files: openwrt/firmware/*
+          body: |
+            基于 237 大佬源码 (immortalwrt-mt798x-6.6)
+            - 适配 512MB 闪存
+            - 闭源 MTK 驱动
+            - 默认 IP: 192.168.6.1
+            - 默认主题: Argon
+            - 包含：OpenClash、应用过滤、上网控制、SmartDNS、Tailscale、UPnP
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
