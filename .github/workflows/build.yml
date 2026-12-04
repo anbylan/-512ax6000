@@ -2,12 +2,9 @@ name: Build Redmi AX6000 512MB (237 Closed Source)
 
 on:
   workflow_dispatch:
-    inputs:
-      release:
-        description: '是否发布到 Release'
-        required: true
-        default: 'false'
-        type: boolean
+  push:
+    branches:
+      - main
 
 env:
   REPO_URL: https://github.com/padavanonly/immortalwrt-mt798x-6.6
