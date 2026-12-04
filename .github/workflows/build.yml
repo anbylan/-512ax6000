@@ -110,20 +110,3 @@ EOF
           name: \( {{ env.FIRMWARE_NAME }}- \){{ github.run_number }}
           path: openwrt/firmware/
           retention-days: 30
-
-      - name: Create Release
-        if: ${{ inputs.release == true }}
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: build-${{ github.run_number }}
-          name: Redmi AX6000 512MB Build ${{ github.run_number }}
-          files: openwrt/firmware/*
-          body: |
-            基于 237 大佬源码 (immortalwrt-mt798x-6.6)
-            - 适配 512MB 闪存
-            - 闭源 MTK 驱动
-            - 默认 IP: 192.168.6.1
-            - 默认主题: Argon
-            - 包含：OpenClash、应用过滤、上网控制、SmartDNS、Tailscale、UPnP
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
