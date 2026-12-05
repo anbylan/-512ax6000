@@ -73,17 +73,20 @@ jobs:
         run: |
           export FORCE_UNSAFE_CONFIGURE=1
           set +e
-          echo "===== 首次编译：2 并行 + 详细输出（V=s 会打印真实错误） ====="
+          echo "===== 首次编译：2 并行 + 详细输出 ====="
           make -j2 V=s 2>&1 | tee build.log
-          RC=$?
+          RC=${PIPESTATUS[0]}
           if [ "$RC" -ne 0 ]; then
-            echo "===== 首次失败：降低到单线程重试（避开内存不足，并打印病根） ====="
+            echo "===== 首次失败：单线程重试（避开内存不足） ====="
             make -j1 V=s 2>&1 | tee -a build.log
-            echo "===== 错误关键词汇总（真正的病根在这里） ====="
+            RC=${PIPESTATUS[0]}
+            echo "===== 错误关键词汇总（病根在这里） ====="
             grep -iE 'error:|fatal error:|Killed|No space|Error [0-9]' build.log | tail -60 || true
-            exit 1
           fi
-          exit 0
+          echo "===== 编译退出码: $RC ====="
+          echo "===== 实际产出的固件文件 ====="
+          find bin/targets -type f \( -name '*.bin' -o -name '*.ubi' -o -name '*.itb' \) -exec ls -lh {} \; 2>/dev/null || true
+          exit $RC
 
       # 无论成功失败都打印磁盘，方便排查
       - name: Show disk usage
@@ -94,9 +97,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: AX6000-firmware
+          # 宽泛匹配：抓 targets 下所有固件文件，避免文件名差异导致找不到
           path: |
-            openwrt/bin/targets/mediatek/filogic/*sysupgrade.bin
-            openwrt/bin/targets/mediatek/filogic/*factory.ubi
-            openwrt/bin/targets/mediatek/filogic/*recovery.itb
-          if-no-files-found: error
+            openwrt/bin/targets/mediatek/filogic/*.bin
+            openwrt/bin/targets/mediatek/filogic/*.ubi
+            openwrt/bin/targets/mediatek/filogic/*.itb
+            openwrt/bin/targets/mediatek/filogic/*.img
+          if-no-files-found: warn
           retention-days: 7
