@@ -52,6 +52,25 @@ jobs:
       - name: Generate config
         working-directory: openwrt
         run: |
+          # ★★★ 512M NAND 硬改关键：官方默认 ubi 分区只有 0x6e00000(110MB)，
+          #     必须改成 0x1ea00000(490MB) 才能匹配 512M 闪存 + U-Boot 的 490m 布局。
+          #     不改这一步，固件刷进去内核挂载不了 rootfs，表现为"刷完起不来"。
+          DTS="target/linux/mediatek/dts/mt7986a-xiaomi-redmi-router-ax6000-ubootmod.dts"
+          echo "===== DTS 修改前 ====="
+          grep -A2 'partition@600000' "$DTS"
+          sed -i 's/reg = <0x600000 0x6e00000>/reg = <0x600000 0x1ea00000>/' "$DTS"
+          echo "===== DTS 修改后（应为 0x1ea00000）====="
+          grep -A2 'partition@600000' "$DTS"
+
+          # 设 Argon 为默认主题 + 简体中文（原 diy-part2.sh 的功能，脚本不跑故移到这里）
+          LUCI_CFG="feeds/luci/modules/luci-base/root/etc/config/luci"
+          if [ -f "$LUCI_CFG" ]; then
+            sed -i 's#option mediaurlbase.*#option mediaurlbase /luci-static/argon#' "$LUCI_CFG"
+            sed -i 's#option lang.*#option lang zh_Hans#' "$LUCI_CFG"
+            echo "已设默认主题 Argon + 中文"
+            grep -E 'mediaurlbase|option lang' "$LUCI_CFG"
+          fi
+
           cp ../config.seed .config
           make defconfig
           echo "===== 确认机型已选中 ====="
