@@ -1,35 +1,20 @@
 #!/bin/bash
+# diy-part2.sh —— 在 feeds update / install 之后执行
+cd "$(dirname "$0")" || exit 1
 
-echo "开始执行自定义修改..."
-
-# 1. 修改 512MB 分区
-DTS_FILE="target/linux/mediatek/dts/mt7986a-xiaomi-redmi-router-ax6000-ubootmod.dts"
-
-if [ -f "$DTS_FILE" ]; then
-    sed -i 's/reg = <0x600000 0x6e00000>/reg = <0x600000 0x1ea00000>/' "$DTS_FILE"
-    echo "✓ 512MB 分区修改完成"
-else
-    echo "⚠ 未找到 DTS 文件，尝试搜索..."
-    find target/linux/mediatek -name "*ax6000*.dts*" -exec grep -l "0x6e00000" {} \;
+# 1) 把 Argon 设为默认主题（进后台即中文 Argon，无需手动切换）
+LUCI_CFG="feeds/luci/modules/luci-base/root/etc/config/luci"
+if [ -f "$LUCI_CFG" ]; then
+    sed -i 's#option mediaurlbase.*#option mediaurlbase /luci-static/argon#' "$LUCI_CFG" 2>/dev/null || true
+    echo "默认主题已设为 Argon"
 fi
 
-# 2. 添加 OpenClash
-rm -rf package/luci-app-openclash
-git clone --depth=1 -b dev https://github.com/vernesong/OpenClash.git package/luci-app-openclash
+# 2)（可选）开机自动点亮 RGB 灯为蓝色。
+#    你已验证过本地固件用这几条命令能点亮；如需云编译版也自动亮，取消下面注释。
+#    注意：只动 /etc/rc.local 用户态，不碰内核 default-on（那会导致无法启动）。
+# RC="package/base-files/files/etc/rc.local"
+# if [ -f "$RC" ]; then
+#     sed -i '/exit 0/i echo none > /sys/class/leds/rgb:status/trigger\necho 255 > /sys/class/leds/rgb:status/brightness\necho "0 0 255" > /sys/class/leds/rgb:status/multi_intensity' "$RC"
+# fi
 
-# 3. 添加应用过滤
-rm -rf package/OpenAppFilter
-git clone --depth=1 https://github.com/destan19/OpenAppFilter.git package/OpenAppFilter
-
-# 4. 添加 Argon 主题
-rm -rf package/luci-theme-argon
-git clone --depth=1 -b 18.06 https://github.com/jerrykuku/luci-theme-argon.git package/luci-theme-argon
-
-# 5. 修改默认 IP 为 192.168.6.1
-sed -i 's/192.168.1.1/192.168.6.1/g' package/base-files/files/bin/config_generate
-
-# 6. 设置默认主题为 Argon
-sed -i 's/luci-theme-bootstrap/luci-theme-argon/g' feeds/luci/collections/luci/Makefile 2>/dev/null || true
-sed -i 's/+luci-theme-bootstrap/+luci-theme-argon/g' feeds/luci/collections/luci/Makefile 2>/dev/null || true
-
-echo "自定义修改完成（已启用 Argon 主题 + 默认 IP 192.168.6.1）"
+echo "diy-part2 完成"
