@@ -50,38 +50,15 @@ jobs:
 
       - name: Generate Configuration
         working-directory: openwrt
-        run: |
-          cat > .config << EOF
- CONFIG_TARGET_mediatek=y
-CONFIG_TARGET_mediatek_filogic=y
-CONFIG_TARGET_mediatek_filogic_DEVICE_xiaomi_redmi-router-ax6000-ubootmod=y
-
-# 基础系统
-CONFIG_PACKAGE_luci=y
-CONFIG_PACKAGE_luci-compat=y
-CONFIG_LUCI_LANG_zh_Hans=y
-
-# 主题
-CONFIG_PACKAGE_luci-theme-argon=y
-CONFIG_PACKAGE_luci-app-argon-config=y
-
-# 你需要的插件
-CONFIG_PACKAGE_luci-app-openclash=y
-CONFIG_PACKAGE_luci-app-oaf=y
-CONFIG_PACKAGE_luci-app-smartdns=y
-CONFIG_PACKAGE_luci-app-tailscale=y
-CONFIG_PACKAGE_luci-app-upnp=y
-CONFIG_PACKAGE_luci-app-parentcontrol=y
-
-# 相关依赖
-CONFIG_PACKAGE_smartdns=y
-CONFIG_PACKAGE_tailscale=y
-CONFIG_PACKAGE_miniupnpd=y
-CONFIG_PACKAGE_kmod-tun=y
-CONFIG_PACKAGE_ca-bundle=y
-CONFIG_PACKAGE_curl=y
-EOF
-
+              run: |
+          echo 'CONFIG_TARGET_mediatek=y' > .config
+          echo 'CONFIG_TARGET_mediatek_filogic=y' >> .config
+          echo 'CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_xiaomi_redmi-router-ax6000-ubootmod=y' >> .config
+          echo 'CONFIG_PACKAGE_luci=y' >> .config
+          echo 'CONFIG_PACKAGE_luci-compat=y' >> .config
+          echo 'CONFIG_LUCI_LANG_zh_Hans=y' >> .config
+          echo 'CONFIG_PACKAGE_luci-theme-argon=y' >> .config
+          echo 'CONFIG_PACKAGE_luci-app-argon-config=y' >> .config
           make defconfig
 
       - name: Download Packages
